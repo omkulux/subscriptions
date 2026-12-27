@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Subscriptions</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon.svg">
+<script>if(!(location.hash.startsWith('#d=')&&/iPhone|iPad/.test(navigator.userAgent)))document.head.insertAdjacentHTML('beforeend','<link rel="manifest" href="manifest.webmanifest">')</script><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon.svg">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Subscriptions"><meta name="robots" content="noindex">
 <meta name="theme-color" media="(prefers-color-scheme:light)" content="#e7e4df"><meta name="theme-color" media="(prefers-color-scheme:dark)" content="#171513">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
@@ -147,9 +147,10 @@ async function give(name,type,text){const f=new File([text],name,{type});if(/iPh
 $('ex').onclick=()=>give('subscriptions-backup.json','application/json',JSON.stringify(D,(k,v)=>k==='n'?undefined:v,1));
 $('im').onclick=()=>$('file').click();
 $('wipe').onclick=e=>{if(e.target.textContent!=='Tap again to delete everything')return e.target.textContent='Tap again to delete everything';localStorage.removeItem(KEY);D={rows:[],rates:{NOK:1,USD:9.92,INR:.107}};$('set').close();tab='home';hello()};
-$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(!Array.isArray(j.rows))throw 0;const t=v=>v==null?'':String(v).slice(0,500),num=v=>v===null||v===''||v===undefined||!isFinite(v)?null:+v,pickOf=(v,l)=>l.includes(v)?v:l[0];
+function take(j){if(!Array.isArray(j.rows))throw 0;const t=v=>v==null?'':String(v).slice(0,500),num=v=>v===null||v===''||v===undefined||!isFinite(v)?null:+v,pickOf=(v,l)=>l.includes(v)?v:l[0];
  const rows=j.rows.filter(x=>x&&x.name).map((x,i)=>({row:i+1,name:t(x.name),type:t(x.type),freq:pickOf(x.freq,['Monthly','Quarterly','Yearly']),price:num(x.price),cur:pickOf(x.cur,['NOK','INR','USD']),day:num(x.day)>=1&&num(x.day)<=31?Math.round(x.day):null,date:/^\d{4}-\d\d-\d\d$/.test(x.date)?x.date:'',status:pickOf(x.status,['Active','Unconfirmed','Cancelled']),paid:t(x.paid),decision:pickOf(x.decision,['','Keep','Review','Cancel']),note:t(x.note),site:t(x.site)}));
- D={rows,rates:{NOK:1,USD:+j.rates?.USD||9.92,INR:+j.rates?.INR||.107}};document.querySelector('nav').hidden=false;$('set').close();if(put()){draw(1);say(`${rows.length} subscriptions imported`)}else draw(1);navigator.storage?.persist?.()}catch{say('That file could not be read. Choose the .json file with your subscriptions.')}};
+ D={rows,rates:{NOK:1,USD:+j.rates?.USD||9.92,INR:+j.rates?.INR||.107}};document.querySelector('nav').hidden=false;$('set').close();if(put()){draw(1);say(`${rows.length} subscriptions imported`)}else draw(1);navigator.storage?.persist?.()}
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{take(JSON.parse(await f.text()))}catch{say('That file could not be read. Choose the .json file with your subscriptions.')}};
 function ics(){const t=now(),z=n=>new Date(n).toISOString().slice(0,10).replace(/-/g,''),e=v=>v.replace(/\\/g,'\\\\').replace(/([,;])/g,'\\$1').replace(/\r?\n/g,'\\n'),L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Subscriptions app//EN','CALSCALE:GREGORIAN'],st=new Date().toISOString().replace(/[-:]|\.\d+/g,'');
  const ev=(id,at,rule,ti,de,al)=>L.push('BEGIN:VEVENT',`UID:${id}@subscriptions-app`,'DTSTAMP:'+st,'DTSTART;VALUE=DATE:'+z(at),'DTEND;VALUE=DATE:'+z(at+DAY),'RRULE:'+rule,'TRANSP:TRANSPARENT','SUMMARY:'+e(ti),'DESCRIPTION:'+e(de),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+e(ti),'TRIGGER:'+al,'END:VALARM','END:VEVENT');
  const p=x=>x.price==null?'amount varies':x.price+' '+x.cur,g={};D.rows.forEach(x=>{const n=next(x,t);if(n==null)return;if(x.freq==='Monthly')(g[x.day]??=[]).push(x);else{ev('y'+x.row,n,'FREQ=YEARLY','Yearly renewal: '+x.name,p(x),'-P2DT15H');ev('d'+x.row,n-14*DAY<t?next({...x},n+DAY)-14*DAY:n-14*DAY,'FREQ=YEARLY',`Keep or cancel ${x.name}? Renews in 14 days`,p(x),'PT9H')}});
@@ -159,7 +160,10 @@ $('ics').onclick=()=>give('subscription-reminders.ics','text/calendar',ics());
 function hello(){document.querySelector('nav').hidden=true;$('v').innerHTML='<h1>Subscriptions</h1><section class="hero"><b style="font-size:30px">See every payment before it leaves your account</b><span>Your prices and dates stay on this device. Only website names are sent to Google, to fetch the logos.</span></section><button class="big" data-go="im">Import my file</button><button class="big" style="background:var(--pan);color:var(--ink)" data-go="new">Start empty</button>'}
 $('v').addEventListener('load',e=>{const i=e.target;if(i.tagName==='IMG')i.naturalWidth>16?i.classList.add('on'):i.remove()},true);
 D.rates={NOK:1,USD:9.92,INR:.107};let had=null;try{had=JSON.parse(localStorage.getItem(KEY))}catch{}
-if(had?.rows){D=had;draw()}else hello();
+async function fromLink(){try{const b=atob(location.hash.slice(3).replace(/-/g,'+').replace(/_/g,'/')),j=await new Response(new Blob([Uint8Array.from(b,c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).json();take({rates:{USD:j.r[0],INR:j.r[1]},rows:j.s.map(a=>Object.fromEntries(K.map((k,i)=>[k,a[i]])))});localStorage.setItem(KEY+'-link','1')}catch{hello();say('This link is incomplete. Scan the code again, or import your file.')}}
+let used=null;try{used=localStorage.getItem(KEY+'-link')}catch{}
+addEventListener('hashchange',()=>location.reload());
+if(had?.rows?.length){D=had;draw()}else if(location.hash.startsWith('#d=')&&!used)fromLink();else if(had?.rows){D=had;draw()}else hello();
 {const c=document.createElement('canvas');c.width=c.height=180;const w=c.getContext('2d');w.fillStyle='#14110f';w.fillRect(0,0,180,180);[[16],[26],[46,'#c8371e'],[20]].forEach(([b,f],i)=>{w.fillStyle=f||'#e7e4df';w.fillRect((25+13*i)*1.8,(73-b)*1.8,18,b*1.8)});document.querySelector('[rel=apple-touch-icon]').href=c.toDataURL();}
 if('serviceWorker'in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }</script></body></html>
